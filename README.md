@@ -24,8 +24,8 @@ Don't use that preset on sites.
 1. Open <https://github.com/pulls?q=is%3Aopen+is%3Apr+label%3Adependencies%2Csecurity+user%3Arondodevs>.
 2. Read the pull request, check that `Build` is green on frontends, press **Merge**.
 3. Wait for Coolify, then look at the site (and log in to the CMS for backends).
-4. Something wrong? In Coolify open the app, *Rollback*, and pick the previous image,
-   or press *Revert* on the pull request. A Craft update may change the database: in
+4. Something wrong? Press *Revert* on the pull request and merge the revert: Coolify
+   puts the previous version back. A Craft update may change the database: in
    that case also restore last night's backup from Coolify.
 
 **Urgent PHP fix:** run *Build image* in `rondodevs/craft-php`, then *Renovate* here with
