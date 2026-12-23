@@ -1,14 +1,16 @@
 name: Renovate
 
 on:
-  # Twice a day (cron is UTC: 08:00/16:00 Rome in summer, 07:00/15:00 in
-  # winter, so the Monday run stays inside "before 9am" year-round), so
-  # security fixes and Dependency Dashboard requests land the same day;
-  # regular updates are limited to Monday morning by the schedule in config.js.
+  # Often, so security fixes and Dependency Dashboard requests land the same day;
+  # the monthly updates follow the schedule in config.js.
   schedule:
     - cron: "0 6,14 * * *"
   workflow_dispatch:
     inputs:
+      now:
+        description: "Open every pending update now, without waiting for the first Monday"
+        type: boolean
+        default: false
       dryRun:
         description: "Dry run (log what would happen, open no PRs)"
         type: boolean
@@ -34,6 +36,7 @@ jobs:
         env:
           # Actions logs of a public repo are public: keep them quiet.
           LOG_LEVEL: warn
+          RENOVATE_FORCE: ${{ inputs.now && '{"schedule":[],"lockFileMaintenance":{"schedule":[]}}' || '{}' }}
 
       - name: Renovate (dry run)
         if: ${{ inputs.dryRun }}

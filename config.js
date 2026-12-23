@@ -1,10 +1,11 @@
-// Self-hosted Renovate config for rondodevs' own projects: the Craft CMS sites
-// built on ghcr.io/rondodevs/craft-php, plus nuxt-layers. Not meant for general use.
+// Self-hosted Renovate for the rondodevs sites. Not meant for general use.
 //
-// Which repos: rondodevs repos with the GitHub topic "renovate". Add/remove
-// the topic on a repo to opt it in/out — the Craft projects need nothing
-// committed. The defaults below are for them (Composer only); a repo can
-// change them in its own renovate.json (nuxt-layers enables npm + GitHub Actions).
+// Which repos: rondodevs repos with the GitHub topic "renovate".
+// What you get, once a month: one pull request per site, never merged automatically.
+//   *-backend   Craft, plugins and the PHP base image
+//   *-frontend  every npm package within the ranges in package.json
+// Security fixes come at once, in their own pull request.
+// Everything else (major versions) waits in the repo's "Dependency Dashboard" issue.
 module.exports = {
   platform: 'github',
   autodiscover: true,
@@ -16,17 +17,26 @@ module.exports = {
 
   extends: ['config:recommended', ':dependencyDashboard'],
   timezone: 'Europe/Rome',
-
-  // Default: Composer only (Craft CMS and plugins). PHP and system packages come
-  // from the craft-php base image, which rebuilds weekly. Repos that need other
-  // managers set enabledManagers in their own renovate.json.
-  enabledManagers: ['composer'],
-  // Update composer.lock only; version ranges in composer.json stay as they are.
-  rangeStrategy: 'update-lockfile',
-
-  schedule: ['before 9am on monday'],
-  prConcurrentLimit: 3,
+  schedule: ['* 0-8 1-7 * 1'], // first Monday of the month, before 9am
   labels: ['dependencies'],
+  automerge: false,
+
+  enabledManagers: ['composer', 'npm', 'custom.regex'],
+  // Update the lock file only; version ranges stay as they are.
+  rangeStrategy: 'update-lockfile',
+  postUpdateOptions: ['composerWithAll'],
+
+  // PHP: docker-compose.yaml names the weekly build of ghcr.io/rondodevs/craft-php it uses.
+  customManagers: ['8.4', '8.5'].map(php => ({
+    customType: 'regex',
+    managerFilePatterns: ['/^docker-compose\\.ya?ml$/'],
+    matchStrings: [`php_version=${php.replace('.', '\\.')}\\s+- base_date=(?<currentValue>\\d{8})`],
+    depNameTemplate: `PHP ${php} base image`,
+    packageNameTemplate: 'ghcr.io/rondodevs/craft-php',
+    datasourceTemplate: 'docker',
+    extractVersionTemplate: `^${php.replace('.', '\\.')}-(?<version>\\d{8})-web$`,
+    versioningTemplate: 'regex:^(?<patch>\\d{8})$',
+  })),
 
   packageRules: [
     {
@@ -35,28 +45,48 @@ module.exports = {
       enabled: false,
     },
     {
-      description: 'One weekly PR with all minor/patch updates (Craft + plugins)',
+      description: 'Backends: one pull request with Craft, plugins and PHP',
+      matchManagers: ['composer', 'custom.regex'],
       matchUpdateTypes: ['minor', 'patch'],
-      groupName: 'Craft and plugins (minor/patch)',
+      groupName: 'Craft, plugins and PHP',
       groupSlug: 'craft-minor-patch',
     },
     {
-      description: 'Major updates (e.g. Craft 5 → 6) only on demand from the Dependency Dashboard',
+      description: 'Frontends: the monthly lock file update covers these; security fixes still come on their own',
+      matchManagers: ['npm'],
+      matchRepositories: ['/frontend$/'],
+      matchUpdateTypes: ['minor', 'patch', 'pin', 'digest'],
+      dependencyDashboardApproval: true,
+    },
+    {
+      description: 'Backends: npm is only used to build assets',
+      matchManagers: ['npm'],
+      matchRepositories: ['/backend$/'],
+      enabled: false,
+    },
+    {
+      description: 'Major versions (e.g. Craft 5 → 6) only on demand from the Dependency Dashboard',
       matchUpdateTypes: ['major'],
       dependencyDashboardApproval: true,
     },
+    {
+      description: 'Backends: the pull request above is enough',
+      matchManagers: ['composer'],
+      matchUpdateTypes: ['lockFileMaintenance'],
+      enabled: false,
+    },
   ],
 
-  // Security fixes: separate PR on any day (the workflow runs daily).
+  lockFileMaintenance: {
+    enabled: true,
+    schedule: ['* 0-8 1-7 * 1'],
+    commitMessageAction: 'Update npm packages',
+  },
+
   vulnerabilityAlerts: {
     enabled: true,
     labels: ['security'],
     schedule: ['at any time'],
   },
   osvVulnerabilityAlerts: true,
-
-  lockFileMaintenance: {
-    enabled: true,
-    schedule: ['before 9am on the first day of the month'],
-  },
 };

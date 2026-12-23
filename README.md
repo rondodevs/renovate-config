@@ -1,61 +1,45 @@
 # renovate-config
 
-> **This is NOT a general-purpose Renovate preset.** It only serves
-> [rondodevs](https://github.com/rondodevs)' own projects: the Craft CMS sites built on
-> [`craft-php`](https://github.com/rondodevs/craft-php) and
-> [`nuxt-layers`](https://github.com/rondodevs/nuxt-layers). It is public only so
-> it can run from a single place; don't extend it or rely on it in your projects.
+Keeps the [rondodevs](https://github.com/rondodevs) sites up to date. It opens pull requests;
+you read them and press **Merge**; Coolify deploys. Nothing is merged on its own.
 
-Self-hosted [Renovate](https://docs.renovatebot.com), run by GitHub Actions
-from this repo. The Craft projects need nothing committed; a repo can add its
-own `renovate.json` to override the defaults below.
+> Public only so it can run from a single place. Not a general-purpose preset.
 
-## How it works
+## What arrives
 
-- [`config.js`](config.js) holds all the rules.
-- [`.github/workflows/renovate.yml`](.github/workflows/renovate.yml) runs it
-  every day at 05:00 UTC (and on demand via *Run workflow*).
-- Repos are picked by GitHub topic: every `rondodevs/*` repo with the topic
-  **`renovate`** is processed. Add or remove the topic to opt a project in or out.
+| When | What |
+|---|---|
+| First Monday of the month | One pull request per site: Craft, plugins and PHP on backends, npm packages on frontends |
+| Within a day of an advisory | A separate pull request labelled `security` |
+| Never on its own | Major versions (e.g. Craft 5 → 6): tick them in the repo's *Dependency Dashboard* issue |
 
-Rules:
+Frontends run a `Build` check on every pull request. Red check: don't merge.
 
-- Composer only by default (Craft CMS and plugins); PHP itself comes from the base image.
-  Nuxt projects use the [`nuxt`](#nuxt-projects) preset instead.
-- Monday morning: one PR per project grouping all minor/patch updates.
-- Security fixes: a separate PR as soon as an advisory is published.
-- Major updates (e.g. Craft 5 → 6): never automatic, approve them from the
-  Dependency Dashboard issue in each project.
-- First day of the month: lock file maintenance (refreshes transitive deps).
-- Only `composer.lock` is updated; version ranges in `composer.json` stay as they are.
+`nuxt-layers` is a library, not a site: it uses the [`nuxt.json5`](nuxt.json5) preset from
+its own `renovate.json`, with separate pull requests and automatic merges once CI passes.
+Don't use that preset on sites.
 
-## Nuxt projects
+## Doing it
 
-[`nuxt.json5`](nuxt.json5) is a preset for nuxt-layers and the `*-frontend` sites. Add the
-`renovate` topic to the repo and commit this `renovate.json`:
+1. Open <https://github.com/pulls?q=is%3Aopen+is%3Apr+label%3Adependencies%2Csecurity+user%3Arondodevs>.
+2. Read the pull request, check that `Build` is green on frontends, press **Merge**.
+3. Wait for Coolify, then look at the site (and log in to the CMS for backends).
+4. Something wrong? In Coolify open the app, *Rollback*, and pick the previous image,
+   or press *Revert* on the pull request. A Craft update may change the database: in
+   that case also restore last night's backup from Coolify.
 
-```json
-{
-  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>rondodevs/renovate-config:nuxt.json5"]
-}
-```
+**Urgent PHP fix:** run *Build image* in `rondodevs/craft-php`, then *Renovate* here with
+"Open every pending update now", then merge.
 
-On top of the rules above it enables npm + GitHub Actions, keeps separate PRs for
-Nuxt (with Vue and Nuxt modules), ESLint and GitHub Actions, skips releases younger
-than 3 days and merges patch updates and lock file maintenance once CI passes. Without
-CI in the repo those merge right away. Groups in a repo's own config need a `groupSlug`
-too, or they share the `craft-minor-patch` branch set by `config.js`.
+## Adding or removing a site
 
-## Setup
+Add or remove the GitHub topic `renovate` on its repo. The rules are all in [`config.js`](config.js).
 
-The workflow needs a `RENOVATE_TOKEN` secret: a classic personal access token
-with the `repo` scope, from an account that can access the projects.
+## The token
 
-Logs are kept at `warn` level because Actions logs of a public repo are public.
-The manual *dry run* option logs at `info` level (repo names, planned updates):
-use it sparingly.
+The workflow needs a `RENOVATE_TOKEN` secret: a classic personal access token with the
+`repo` scope. **When it expires everything stops**: put the date in your calendar.
+Runs are listed under *Actions*; red means nothing is being updated.
 
-## Credits
-
-Built and maintained by [plcd.nl](https://plcd.nl).
+Logs stay at `warn` level because Actions logs of a public repo are public. The *dry run*
+option logs repo names and planned updates: use it sparingly.
