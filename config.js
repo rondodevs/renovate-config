@@ -25,6 +25,9 @@ module.exports = {
   // Update the lock file only; version ranges stay as they are.
   rangeStrategy: 'update-lockfile',
   postUpdateOptions: ['composerWithAll'],
+  // Resolve Composer packages for the oldest PHP the sites run on; without this
+  // Renovate uses the newest PHP and the lock file can't be updated.
+  constraints: { php: '8.4.*' },
 
   // PHP: docker-compose.yaml names the weekly build of ghcr.io/rondodevs/craft-php it uses.
   customManagers: ['8.4', '8.5'].map(php => ({
@@ -86,6 +89,9 @@ module.exports = {
   vulnerabilityAlerts: {
     enabled: true,
     labels: ['security'],
+    // One pull request per site instead of one per package.
+    groupName: 'Security fixes',
+    groupSlug: 'security',
     schedule: ['at any time'],
   },
   osvVulnerabilityAlerts: true,
